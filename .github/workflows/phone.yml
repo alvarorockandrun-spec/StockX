@@ -1,0 +1,79 @@
+# Remakes the phone page on GitHub's computers, so yours can be switched off.
+name: Phone page
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:                          # UTC. Madrid is one hour ahead in winter and two in summer.
+    - cron: "10 6 * * 1-5"           # before Madrid opens
+    - cron: "40 9 * * 1-5"
+    - cron: "40 12 * * 1-5"
+    - cron: "10 15 * * 1-5"          # New York has just opened
+    - cron: "55 16 * * 1-5"          # Madrid has closed
+    - cron: "25 21 * * 1-5"          # New York has closed
+    - cron: "20 7 * * 6"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  first:                             # the copy made on your computer goes online within a minute
+    runs-on: ubuntu-latest
+    environment: { name: github-pages }
+    outputs:
+      hosted: ${{ steps.check.outputs.hosted }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        name: Is there a page, and is it older than this copy?
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if ! page=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url 2>/dev/null); then
+            echo "hosted=no" >> "$GITHUB_OUTPUT"
+            echo "::warning::The page is not switched on yet. Settings, Pages, Source: choose GitHub Actions. Then come back and press Run workflow."
+            [ "$GITHUB_EVENT_NAME" = "push" ] && exit 0 || exit 1
+          fi
+          echo "hosted=yes" >> "$GITHUB_OUTPUT"
+          online=$(curl -sfL "${page%/}/data/core.json" | jq -r '.built // 0' 2>/dev/null || true)
+          mine=$(jq -r .built site/data/core.json)
+          echo "online: ${online:-nothing}  this copy: $mine"
+          if jq -en --arg a "${online:-0}" --arg b "$mine" '($a | tonumber? // 0) < ($b | tonumber)' > /dev/null; then echo "newer=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.check.outputs.newer == 'yes'
+        with: { path: site, name: first }
+      - uses: actions/deploy-pages@v5
+        if: steps.check.outputs.newer == 'yes'
+        with: { artifact_name: first }
+
+  fresh:                             # a new analysis; if it fails, the page that was online stays
+    needs: first
+    if: ${{ !cancelled() && needs.first.outputs.hosted == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency: { group: fresh, cancel-in-progress: false }
+    environment: { name: github-pages }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: requirements.txt }
+      - run: pip install -r requirements.txt
+      - uses: actions/cache/restore@v6
+        with: { path: cache, key: "research-${{ github.run_id }}-${{ github.run_attempt }}", restore-keys: research- }
+      - run: python scripts/build_phone.py --out fresh
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with: { path: cache, key: "research-${{ github.run_id }}-${{ github.run_attempt }}" }
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: fresh, name: fresh }
+      - uses: actions/deploy-pages@v5
+        with: { artifact_name: fresh }
+      - name: Sign of life           # GitHub stops the timetable of a project with no changes in 60 days
+        run: |
+          if [ $(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 )) -ge 30 ]; then
+            date -u +%F > last-update.txt
+            git config user.name "phone page" && git config user.email "phone-page@localhost"
+            git add last-update.txt && git commit -qm "Still in use" && git push -q
+          fi
