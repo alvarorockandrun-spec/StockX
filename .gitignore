@@ -1,0 +1,9 @@
+cache/
+logs/
+fresh/
+__pycache__/
+data/watchlist.json
+data/portfolio.json
+data/favorites.json
+data/phone.json
+data/model_journal.db

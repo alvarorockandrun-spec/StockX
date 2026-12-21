@@ -1,0 +1,565 @@
+# ════════════════════════════════════════════════════════════════════════
+#  IBEX35 ALGORITHMIC TRADING ANALYSIS SYSTEM — CENTRAL CONFIGURATION
+#  ----------------------------------------------------------------------
+#  Every tunable parameter in the whole system lives here. Nothing that a
+#  user might reasonably want to change is hardcoded elsewhere. Edit this
+#  file and re-run; all modules read from it on startup.
+# ════════════════════════════════════════════════════════════════════════
+
+# ── General ──────────────────────────────────────────────────────────────
+general:
+  timezone: "Europe/Madrid"        # CET/CEST — handles DST automatically
+  base_currency: "EUR"
+  log_dir: "logs"                  # one file per day is written here
+  cache_dir: "cache"               # downloaded history is cached here
+  data_dir: "data"                 # misc persisted state (e.g. holidays)
+
+# ── Market session (Bolsa de Madrid / SIBE continuous market) ────────────
+market:
+  # Continuous trading session for IBEX35 equities.
+  open_time: "09:00"               # CET
+  close_time: "17:30"              # CET
+  pre_market_lookahead_minutes: 90 # how early to show the "pre-market" view
+  trading_days: [0, 1, 2, 3, 4]    # Mon=0 ... Sun=6
+  # Spanish national + Madrid regional market holidays are computed in
+  # market_calendar.py (Easter is derived algorithmically). Add ad-hoc
+  # closures (e.g. unexpected halts) here as "YYYY-MM-DD" strings.
+  extra_holidays: []
+
+# ── Symbols (Yahoo Finance tickers) ──────────────────────────────────────
+# `index` is the benchmark used for beta/correlation. `sector` drives the
+# sector-concentration risk limit.
+index_symbol: "^IBEX"
+symbols:
+  - {ticker: "SAN.MC",  name: "Banco Santander",   sector: "Banks"}
+  - {ticker: "BBVA.MC", name: "BBVA",              sector: "Banks"}
+  - {ticker: "ITX.MC",  name: "Inditex",           sector: "Retail"}
+  - {ticker: "TEF.MC",  name: "Telefónica",        sector: "Telecom"}
+  - {ticker: "IBE.MC",  name: "Iberdrola",         sector: "Utilities"}
+  - {ticker: "REP.MC",  name: "Repsol",            sector: "Energy"}
+  - {ticker: "AMS.MC",  name: "Amadeus",           sector: "Technology"}
+  - {ticker: "ACS.MC",  name: "ACS",               sector: "Construction"}
+  - {ticker: "FER.MC",  name: "Ferrovial",         sector: "Construction"}
+  - {ticker: "CLNX.MC", name: "Cellnex",           sector: "Telecom"}
+  - {ticker: "GRF.MC",  name: "Grifols",           sector: "Healthcare"}
+  - {ticker: "MEL.MC",  name: "Meliá Hotels",      sector: "Travel & Leisure"}   # no longer in the index, kept on purpose
+  - {ticker: "COL.MC",  name: "Colonial",          sector: "Real Estate"}
+  - {ticker: "IAG.MC",  name: "IAG (Iberia)",      sector: "Travel & Leisure"}
+  - {ticker: "MAP.MC",  name: "Mapfre",            sector: "Insurance"}
+  # ── Remaining IBEX 35 constituents (full index, 35 stocks total) ──────────
+  - {ticker: "ANA.MC",  name: "Acciona",           sector: "Construction"}
+  - {ticker: "ANE.MC",  name: "Acciona Energía",   sector: "Utilities"}
+  - {ticker: "ACX.MC",  name: "Acerinox",          sector: "Basic Materials"}
+  - {ticker: "AENA.MC", name: "Aena",              sector: "Travel & Leisure"}
+  - {ticker: "MTS.MC",  name: "ArcelorMittal",     sector: "Basic Materials"}
+  - {ticker: "SAB.MC",  name: "Banco Sabadell",    sector: "Banks"}
+  - {ticker: "BKT.MC",  name: "Bankinter",         sector: "Banks"}
+  - {ticker: "CABK.MC", name: "CaixaBank",         sector: "Banks"}
+  - {ticker: "ENG.MC",  name: "Enagás",            sector: "Energy"}
+  - {ticker: "ELE.MC",  name: "Endesa",            sector: "Utilities"}
+  - {ticker: "FDR.MC",  name: "Fluidra",           sector: "Industrials"}
+  - {ticker: "IDR.MC",  name: "Indra Sistemas",    sector: "Technology"}
+  - {ticker: "LOG.MC",  name: "Logista",           sector: "Industrials"}
+  - {ticker: "MRL.MC",  name: "Merlin Properties", sector: "Real Estate"}
+  - {ticker: "NTGY.MC", name: "Naturgy",           sector: "Utilities"}
+  - {ticker: "PUIG.MC", name: "Puig",              sector: "Consumer Goods"}
+  - {ticker: "RED.MC",  name: "Redeia (REE)",      sector: "Utilities"}
+  - {ticker: "ROVI.MC", name: "Laboratorios Rovi", sector: "Healthcare"}
+  - {ticker: "SCYR.MC", name: "Sacyr",             sector: "Construction"}
+  - {ticker: "SLR.MC",  name: "Solaria",           sector: "Utilities"}
+  - {ticker: "UNI.MC",  name: "Unicaja Banco",     sector: "Banks"}
+
+# ── Timeframes ───────────────────────────────────────────────────────────
+# `enabled` timeframes are analysed live. `weight` feeds the multi-timeframe
+# consensus. `seconds` is the bar length used by the candle-close scheduler.
+# `yf_interval` maps to the yfinance interval string.
+timeframes:
+  "15m": {enabled: true,  weight: 0.10, seconds: 900,    yf_interval: "15m"}
+  "1h":  {enabled: true,  weight: 0.20, seconds: 3600,   yf_interval: "1h"}
+  "4h":  {enabled: true,  weight: 0.30, seconds: 14400,  yf_interval: "1h"}  # resampled from 1h
+  "1d":  {enabled: true,  weight: 0.40, seconds: 86400,  yf_interval: "1d"}
+
+# ── Historical data depth & caching ──────────────────────────────────────
+history:
+  daily_years: 5
+  hourly_years: 1                   # Yahoo 1h endpoint: one reliable year (>2k BME bars)
+  intraday_15m_days: 60
+  cache_ttl_minutes: 360           # re-pull history only if cache older than this
+                                   # (6h: daily/long history barely changes intraday;
+                                   #  live quotes are polled separately and stay fresh)
+  cache_format: "parquet"          # "parquet" (needs pyarrow) or "csv"
+  max_workers: 12                  # download symbols in parallel — the single biggest
+                                   # speed-up on a cold first launch (35 symbols)
+
+# ── Live data feed ───────────────────────────────────────────────────────
+data_feed:
+  mode: "auto"                     # "auto" | "poll" (Twelve Data overlay is REST)
+  poll_interval_seconds: 60        # free-tier friendly; shown in the UI
+  # Optional Twelve Data quote provider — a cleaner feed than Yahoo, with
+  # real-time European stocks on paid plans (free tier: delayed, 8 symbols/min,
+  # 800/day). Get a free key at twelvedata.com and paste it below, or set the
+  # TWELVEDATA_API_KEY environment variable (safer). Leave blank to run on free
+  # Yahoo data only. It covers the Madrid shares of your watchlist first, and
+  # Yahoo the rest.
+  twelvedata_api_key: ""
+  twelvedata_mic: "XMAD"           # Madrid exchange MIC code (for .MC symbols)
+  twelvedata_max_symbols: 8        # free tier = 8 symbols/min; your watchlist goes first
+  request_timeout_seconds: 15
+  max_retries: 3
+  retry_backoff_seconds: 2
+
+# ── Indicator parameters ─────────────────────────────────────────────────
+indicators:
+  ema_periods: [20, 50, 200]
+  rsi_period: 14
+  rsi_overbought: 70
+  rsi_oversold: 30
+  rsi_extreme_ob: 75               # "extended" / chasing zone (overbought extreme)
+  rsi_extreme_os: 25               # "extended" / capitulation zone (oversold extreme)
+  rsi_divergence_lookback: 40      # bars scanned for RSI divergence
+  macd_fast: 12
+  macd_slow: 26
+  macd_signal: 9
+  bb_period: 20
+  bb_std: 2.0
+  atr_period: 14
+  supertrend_period: 10
+  supertrend_multiplier: 3.0
+  adx_period: 14
+  stoch_k: 14
+  stoch_d: 3
+  stoch_smooth: 3
+  stoch_overbought: 80
+  stoch_oversold: 20
+  obv_ema_period: 20
+  volume_ma_period: 20
+  ichimoku_tenkan: 9
+  ichimoku_kijun: 26
+  ichimoku_senkou_b: 52
+  linreg_period: 20                # linear-regression slope lookback (bars)
+  roc_fast: 5                      # multi-day momentum (rate of change) periods
+  roc_slow: 10
+  atr_avg_period: 20               # baseline for ATR-expansion / volatility checks
+
+# ── Signal scoring weights (max absolute points per component) ───────────
+# The engine produces a score in [-100, +100] per symbol per timeframe.
+# Each component contributes up to ±(its weight). See scoring.py for the
+# exact logic behind every point awarded.
+scoring:
+  weights:
+    trend_ema: 35          # EMA alignment / stacking
+    macd: 20               # crossover + histogram + zero-line
+    rsi: 15                # zone + divergence
+    stochastic: 10
+    bollinger: 10
+    adx: 10                # trend strength & DI direction
+    volume: 5              # bonus: volume confirmation
+    obv: 5                 # bonus: OBV direction
+    ichimoku: 5            # bonus: price vs cloud
+    vwap: 5                # bonus: price vs intraday VWAP
+  thresholds:
+    strong_buy: 60
+    buy: 35
+    sell: -35
+    strong_sell: -60
+  consensus:
+    min_timeframes_agree: 3   # emit a final signal only if >=3 TFs agree
+    flag_full_alignment: true # special flag when all enabled TFs align
+  # Overextension dampener — stops the engine from screaming BUY at the top of a
+  # vertical spike (the reason a naive momentum model "buys everything" in a
+  # broad rally). When a name is overbought AND riding/above the upper Bollinger
+  # band, its positive score is multiplied down (and vice-versa for capitulation
+  # lows). The recommendation layer then turns these into "WAIT FOR PULLBACK".
+  overextension:
+    enabled: true
+    damp_factor: 0.45         # multiply the extended-direction score by this
+    require_above_band: true  # also require %B>1 (long) / %B<0 (short)
+
+# ── Self-learning auto-tuner ──────────────────────────────────────────────
+# The optimiser studies the strategy's own backtested results across a search
+# space of trade-management parameters and proposes a better set. It uses
+# walk-forward (train on older data, validate on a held-out recent window) and
+# only flags a proposal as safe when the out-of-sample result holds up. Nothing
+# is applied automatically — you review and click Apply in the web app, which
+# writes config.overrides.yaml (merged over this file; delete it to revert).
+# WHY only trade-management params: entry threshold, stop and target multipliers
+# don't change the indicator scores, so thousands of variations can be evaluated
+# in seconds against pre-computed signals — fast, and exactly the knobs that most
+# affect the equity curve.
+learning:
+  enabled: true
+  timeframe: "1d"
+  trials: 40                 # random parameter sets evaluated per run
+  symbols_sample: 6          # subset of symbols used for tuning (speed); 0 = all
+  train_years: 2             # in-sample window
+  test_years: 1              # out-of-sample (held-out) window
+  min_trades: 12             # ignore parameter sets that barely trade
+  overfit_degradation_pct: 40  # warn if OOS expectancy is this % below in-sample
+  proposal_file: "data/optimized_overrides.yaml"
+  search_space:
+    entry_threshold: [25, 30, 35, 40, 45, 50]
+    atr_stop_multiplier: [1.0, 1.25, 1.5, 1.75, 2.0, 2.5]
+    atr_target_multiplier: [2.0, 2.5, 3.0, 3.5, 4.0]
+    exit_on_opposite_signal: [true, false]
+    use_atr_stops: [true, false]
+
+# ── Granular 9-level signal system ───────────────────────────────────────
+# The final actionable score maps to a conviction level AND a position size
+# (as a % of the "max position" = the 1%-risk unit from the risk module).
+# WHY: a single BUY/SELL label hides how strong the setup is; sizing by
+# conviction is how professionals scale risk — full size only on A+ setups.
+signals:
+  long_levels:          # evaluated high score -> low
+    - {min: 85, label: "ALL IN",            emoji: "🔥", size_pct: 100}
+    - {min: 70, label: "STRONG BUY",        emoji: "💚", size_pct: 75}
+    - {min: 55, label: "BUY",               emoji: "🟢", size_pct: 50}
+    - {min: 40, label: "SMALL BUY",         emoji: "🟡", size_pct: 25}
+    - {min: 25, label: "WATCH (lean bull)", emoji: "👀", size_pct: 0}
+  short_levels:         # evaluated most-negative -> least
+    - {max: -85, label: "GET OUT / FULL SHORT", emoji: "💀", size_pct: 100}
+    - {max: -70, label: "STRONG SELL",          emoji: "🔻", size_pct: 75}
+    - {max: -55, label: "SELL / SHORT",         emoji: "🔴", size_pct: 50}
+    - {max: -40, label: "SMALL SELL / SHORT",   emoji: "🟠", size_pct: 25}
+    - {max: -25, label: "WATCH (lean bear)",    emoji: "👀", size_pct: 0}
+  neutral: {label: "NEUTRAL / STAY OUT", emoji: "⚪", size_pct: 0}
+
+  # Confidence: how many timeframes agree + whether conditions/volume confirm.
+  confidence:
+    high_min_tfs: 4     # all 4 agree + mandatory conditions pass + volume ok
+    medium_min_tfs: 3   # 3 agree + most conditions pass
+    # 2 -> LOW (advisory only)
+
+  # MANDATORY conditions — ALL must pass before a real BUY fires (mirror for
+  # SELL). WHY: score alone can be high in a choppy or overbought tape; these
+  # gates make the entry method accurate, not just numerically high.
+  mandatory_buy:
+    adx_min: 20                 # there must be a trend (not ranging)
+    require_above_ema50_daily: true
+    rsi_max: 75                 # don't buy already-overbought
+    volume_ratio_min: 1.2       # volume must confirm on the signal candle
+    require_macd_hist_positive: true
+    block_if_daily_strong_sell: true   # no counter-trend longs
+    negative_news_block_hours: 2       # no buy if fresh negative high-impact news
+
+  # EXIT conditions — ANY triggers an exit of an open long (mirror for shorts).
+  exit:
+    close_below_ema20: true     # price closes below EMA20 on signal timeframe
+    rsi_take_profit: 78         # overbought take-profit
+    macd_hist_flip: true        # histogram turns negative after being positive
+    score_weakened_below: 25    # signal has decayed
+    atr_expansion_pct: 150      # ATR > 150% of its 20-period average (abnormal)
+    # daily loss limit & negative news are read from risk/news config
+
+  # DO-NOT-TRADE — overrides everything; show a red banner.
+  do_not_trade:
+    adx_choppy_below: 15
+    bb_width_bottom_pct: 10     # compression: BB width in lowest 10% of 30d range
+    rsi_no_momentum_low: 45     # 45-55 on ALL timeframes = no momentum anywhere
+    rsi_no_momentum_high: 55
+    minutes_after_open: 30      # skip 09:00-09:30 CET (erratic)
+    minutes_before_close: 15    # skip 17:15-17:30 CET
+    gap_block_pct: 2.0          # gap open > 2% today -> wait for stabilisation
+    block_on_event_today: true  # ECB decision / Spain CPI due today
+
+  # MODEL IMPROVEMENTS (quant upgrades). Each can be toggled.
+  model_filters:
+    # B) volume-weighted signal confirmation (multiplies the score)
+    volume_multiplier:
+      enabled: true
+      low_below: 0.8
+      low_mult: 0.7
+      high_above: 1.5
+      high_mult: 1.15
+      vhigh_above: 2.5
+      vhigh_mult: 1.25
+    # C) candlestick price-action confirmation (points)
+    price_action:
+      enabled: true
+      engulfing: 8
+      hammer: 5
+      star: 5
+      three_soldiers_crows: 12
+    # D) market-tide filter: index SELL on Daily penalises stock BUYs
+    market_tide:
+      enabled: true
+      penalty_pts: 20
+    # E) earnings blackout
+    earnings_blackout:
+      enabled: true
+      days: 3
+      max_size_pct: 25
+    # F) heavy RSI-divergence weighting on Daily
+    rsi_divergence_pts: 15
+    # G) gap analysis
+    gap:
+      flag_pct: 1.5
+    # H) support/resistance proximity score
+    sr_proximity:
+      enabled: true
+      near_pct: 0.3
+      pts: 10
+    # I) multi-day momentum (rate of change). Periods live in `indicators`.
+    roc:
+      enabled: true
+      fast_threshold_pct: 2.0
+      slow_threshold_pct: 4.0
+      pts: 8
+
+# ── Economic-event calendar (free, manual + news-detected) ────────────────
+# Add known high-impact dates here (ECB decisions, Spain CPI/IPC). The system
+# also auto-detects same-day ECB/CPI items from the macro news feed. WHY:
+# trading into a central-bank decision or inflation print is a coin-flip on
+# headline risk — the do-not-trade gate blocks it.
+economic_calendar:
+  events: []            # e.g. - {date: "2026-07-24", name: "ECB rate decision"}
+  detect_keywords: ["rate decision", "interest rate", "ecb decision",
+                    "tipos de interés", "cpi", "inflation", "ipc"]
+
+# ── Live signal history & performance tracker ────────────────────────────
+# Logs every actionable signal and grades it after fixed horizons against real
+# prices, so you can see if the system actually works live (not just backtests).
+signal_tracker:
+  enabled: true
+  file: "data/signal_history.json"
+  horizons_hours: [1, 4, 24]   # check price at +1H / +4H / +1D
+  expire_hours: 48             # mark OPEN signals EXPIRED after this
+  min_size_pct: 25             # only track actionable signals (>= SMALL BUY)
+  last_n: 50                   # rolling window for the stats panel
+
+# ── Market regime detection ──────────────────────────────────────────────
+regime:
+  adx_trending: 25       # ADX above -> trending
+  adx_ranging: 20        # ADX below -> ranging (suppress trend signals)
+  bb_width_volatile_z: 2.0   # BB width > mean + 2*std of its own history
+  bb_width_squeeze_pct: 25   # BB width below this percentile -> squeeze/breakout watch
+  regime_lookback: 120       # bars used to build the BB-width distribution
+
+# ── Risk management ──────────────────────────────────────────────────────
+risk:
+  account_capital: 100000.0      # EUR — your trading capital
+  risk_per_trade_pct: 1.0        # max % of capital risked on one trade
+  max_position_notional_pct: 40.0 # cap gross exposure of any one position
+  atr_stop_multiplier: 1.5       # Stop Loss = entry -/+ k * ATR
+  atr_target_multiplier: 3.0     # Take Profit = entry +/- k * ATR (default 2:1 R/R)
+  max_open_positions: 5
+  max_portfolio_risk_pct: 5.0    # sum of open-trade risk must stay below this
+  max_daily_loss_pct: 3.0        # hitting this halts all signals for the day
+  max_sector_exposure_pct: 40.0  # max % of capital in a single sector
+  high_vol_size_reduction: 0.5   # multiply position size by this in volatile regime
+
+# ── Backtesting ──────────────────────────────────────────────────────────
+backtest:
+  years: 3                       # total history window to test
+  timeframe: "1d"                # timeframe the backtest trades on
+  entry_threshold: 35            # |score| needed to open (BUY/SELL)
+  exit_on_opposite_signal: true  # close if score flips past the opposite threshold
+  use_atr_stops: true            # otherwise hold until opposite signal
+  risk_free_rate: 0.04           # ECB ~4% — used for Sharpe
+  # Real-world frictions
+  spread_pct: 0.05               # % of notional, charged on entry+exit
+  commission_eur: 2.0            # flat EUR per trade side
+  slippage_pct: 0.02             # % adverse fill on entry+exit
+  # Walk-forward validation
+  walk_forward:
+    enabled: true
+    train_years: 2
+    test_years: 1
+    degradation_warn_pct: 30     # warn if OOS expectancy < IS by this %
+
+# ── News & sentiment ─────────────────────────────────────────────────────
+news:
+  refresh_minutes: 15
+  max_age_days: 10               # older headlines are left out
+  recent_alert_hours: 2          # flag headlines newer than this
+  max_items_per_source: 15
+  max_feed_items_dashboard: 10
+  request_timeout_seconds: 10
+  languages: ["es", "en"]
+  # Macro / market-wide feeds (apply to all symbols).
+  # NOTE: ECB's official RSS works directly. CNMV actively blocks non-browser
+  # clients (HTTP 403) and the legacy Reuters RSS endpoints were discontinued,
+  # so those two are sourced reliably via Google News site-scoped queries.
+  # Swap in any direct RSS URL you have access to.
+  macro_feeds:
+    - {name: "ECB Press",      url: "https://www.ecb.europa.eu/rss/press.html"}
+    - {name: "CNMV",           url: "https://news.google.com/rss/search?q=site:cnmv.es+OR+CNMV+hecho+relevante&hl=es&gl=ES&ceid=ES:es"}
+    - {name: "Reuters/Markets EMEA", url: "https://news.google.com/rss/search?q=(%22IBEX+35%22+OR+%22Spanish+stocks%22+OR+%22euro+zone+markets%22)+when:2d&hl=en-GB&gl=GB&ceid=GB:en"}
+  # Per-ticker feed templates. {q} = url-encoded query, {ticker} = yahoo symbol.
+  per_ticker_feeds:
+    - {name: "Yahoo Finance",  url: "https://feeds.finance.yahoo.com/rss/2.0/headline?s={ticker}&region=ES&lang=es-ES"}
+    - {name: "Google News ES", url: "https://news.google.com/rss/search?q={q}+when:10d&hl=es&gl=ES&ceid=ES:es"}
+    - {name: "Google News EN", url: "https://news.google.com/rss/search?q={q}+when:10d&hl=en-GB&gl=GB&ceid=GB:en"}
+  # Spanish financial press (Google News site-scoped, since direct RSS is unstable)
+  press_feeds:
+    - {name: "Prensa económica", url: "https://news.google.com/rss/search?q={q}+(site:expansion.com+OR+site:cincodias.elpais.com+OR+site:eleconomista.es)+when:10d&hl=es&gl=ES&ceid=ES:es"}
+  # Keyword sentiment lexicon (lowercase). Weighted; tweak freely.
+  sentiment:
+    positive:
+      {beat: 2, beats: 2, upgrade: 2, upgraded: 2, "raise": 1, raised: 1,
+       outperform: 2, buy: 1, surge: 2, jump: 2, rally: 1, profit: 1,
+       record: 1, dividend: 1, growth: 1, gains: 1, "rises": 1, soars: 2,
+       approval: 1, wins: 1, contract: 1, expansion: 1, "supera": 2,
+       beneficios: 1, dividendo: 1, sube: 1, crece: 1, gana: 1,
+       maximos: 2, acuerdo: 1, mejora: 1, rebounds: 2, rebound: 2,
+       suben: 1, repunta: 1, rebota: 1, dispara: 2}
+    negative:
+      {miss: 2, misses: 2, downgrade: 2, downgraded: 2, cut: 1, cuts: 1,
+       underperform: 2, sell: 1, plunge: 2, slump: 2, "falls": 1, drop: 1,
+       loss: 2, losses: 2, fine: 2, fined: 2, probe: 1, lawsuit: 2,
+       warning: 2, warns: 2, "profit warning": 3, layoffs: 1, fraud: 3,
+       "default": 3, slashes: 2, "cae": 1, perdidas: 2, multa: 2,
+       rebaja: 1, baja: 1, recorta: 1, despidos: 1, dimite: 2,
+       investigacion: 1, sancion: 2, ciberataque: 2, cyberattack: 2,
+       hackeo: 2, filtracion: 2, leak: 2, impairment: 2, deterioro: 1,
+       caen: 1, desploma: 2, hunde: 2}
+
+# ── Price targets & forecast horizons ────────────────────────────────────
+# Targets are a transparent drift + volatility cone (NOT a crystal ball):
+# central estimate = price drifted along the recent regression slope (capped),
+# the range = ±1σ from annualised historical volatility scaled to the horizon.
+targets:
+  short_term_bars: 10        # ~2 trading weeks (daily bars)
+  long_term_bars: 63         # ~3 trading months (daily bars)
+  max_drift_pct_per_bar: 0.10  # cap on the extrapolated trend (about 6% in 3 months): replays gave trends no edge
+  atr_target_mult: 2.0       # technical target distance fallback (× ATR)
+
+# ── Recommendation engine ────────────────────────────────────────────────
+recommendation:
+  # Conviction needs timeframe agreement + a regime that fits the signal.
+  buy_score: 35              # consensus score to consider a long
+  strong_score: 60
+  mild_score: 12             # below buy_score but not flat → "Hold if Owned" / "Think of Selling"
+  trim_overbought_rsi: 75    # suggest trimming/taking profit above this
+  add_pullback_rsi: 45       # in an uptrend, a dip toward here = add zone
+
+# ── Global markets & same-day forecast ───────────────────────────────────
+# Overnight global moves (US futures, Asian indices, Euro Stoxx) lead the IBEX
+# open. We blend them by `weight` into an expected same-day index move, then
+# scale each stock by its beta to forecast today's price. `weight: 0` markets
+# (e.g. VIX) are shown on the board and used for confidence, not the blend.
+global_markets:
+  scale: 20                  # tide score = clip(expected_move% × scale, -100, +100)
+  open_gap_fraction: 0.6     # share of the expected move that shows at the open
+  band_atr_fraction: 1.0     # same-day prediction band = ATR% × this
+  instruments:
+    sp500_fut:  {ticker: "ES=F",      label: "S&P 500 fut",   region: "US",     weight: 0.30}
+    nasdaq_fut: {ticker: "NQ=F",      label: "Nasdaq 100 fut", region: "US",     weight: 0.20}
+    eurostoxx:  {ticker: "^STOXX50E", label: "Euro Stoxx 50", region: "Europe", weight: 0.25}
+    nikkei:     {ticker: "^N225",     label: "Nikkei 225",    region: "Asia",   weight: 0.10}
+    hangseng:   {ticker: "^HSI",      label: "Hang Seng",     region: "Asia",   weight: 0.10}
+    kospi:      {ticker: "^KS11",     label: "KOSPI",         region: "Asia",   weight: 0.05}
+    vix:        {ticker: "^VIX",      label: "VIX",           region: "Risk",   weight: 0.0}
+
+# ── Swing / reversal "setup" analysis (the trade-map tab) ────────────────
+# Discretionary-style read: dominant impulse + Fibonacci retracements, reversal
+# candlestick patterns, volume context/POC, operating zones and bear/bull
+# scenarios with entries, stops and laddered targets (R/R).
+swing:
+  lookback_bars: 180         # window used to find the dominant swing high/low
+  fib_ratios: [0.236, 0.382, 0.5, 0.618, 0.786]
+  atr_stop_multiplier: 1.5   # structural stop buffer beyond the entry (× ATR)
+  min_impulse_pct: 8         # ignore swings smaller than this (% of price)
+  volume_spike_ratio: 1.5    # turn-day volume vs 20-day avg to flag distribution/accumulation
+  poc_bins: 24               # volume-by-price resolution for the Point of Control
+  max_targets: 3
+
+# ── Portfolio tracker (your real holdings) ───────────────────────────────
+portfolio:
+  file: "data/portfolio.json"   # your positions + closed trades are saved here
+  starting_cash: 100000.0       # cash you began with (for total-equity accounting)
+  trailing_stop_atr: 2.5        # suggest exit if price falls this many ATR from peak
+  take_profit_rr: 2.0           # flag take-profit once unrealised R/R reaches this
+
+# ── Macro instruments tracked in the header / context ────────────────────
+macro:
+  instruments:
+    eurusd:    {ticker: "EURUSD=X", label: "EUR/USD",  affects: ["ITX.MC","AMS.MC","IAG.MC"]}
+    brent:     {ticker: "BZ=F",     label: "Brent",    affects: ["REP.MC","IBE.MC"]}
+    es10y:     {ticker: "^TNX",     label: "US10Y*",   affects: ["SAN.MC","BBVA.MC"]}
+    # NOTE: a free, reliable Spanish 10Y yield feed via yfinance is not
+    # available; ^TNX (US10Y) is used as a rate proxy and clearly flagged
+    # with an asterisk in the UI. Override the ticker here if you have one.
+
+# ── Dashboard ────────────────────────────────────────────────────────────
+dashboard:
+  refresh_seconds: 5             # live UI redraw cadence (price ticks)
+  recompute_on_candle_close: true
+  min_terminal_width: 100
+  show_backtest_panel: true
+  colors:
+    strong_buy: "bold green"
+    buy: "green"
+    neutral: "white"
+    sell: "red"
+    strong_sell: "bold red"
+    positive: "green"
+    negative: "red"
+
+# ── Alerts & logging ─────────────────────────────────────────────────────
+alerts:
+  price_alerts: true             # Windows message when a share you follow reaches your price
+  desktop_notifications: false   # the same for STRONG BUY/SELL signals; off because those did worse than holding
+  notify_on: ["STRONG BUY", "STRONG SELL"]
+  log_level: "INFO"              # DEBUG | INFO | WARNING | ERROR
+  log_signals: true
+  log_news: true
+  log_backtests: true
+
+# ════════════════════════════════════════════════════════════════════════
+#  FUNDAMENTAL RESEARCH (IBEX 35 + S&P 500 + Nasdaq-100)
+# ════════════════════════════════════════════════════════════════════════
+research:
+  # ── data freshness ─────────────────────────────────────────────────────
+  quotes_open_seconds: 90          # quote refresh while any market is open
+  quotes_closed_seconds: 300       # ... and while everything is closed (US prices stream live in between)
+  fundamentals_max_age_hours: 24   # re-download accounts and forecasts older than this
+  prices_max_age_hours: 8          # top up daily price history after this
+  universe_max_age_days: 5         # re-check index membership this often
+  fetch_workers: 6                 # parallel statement downloads (be polite)
+
+  # ── rates (live source first; these are only fallbacks / judgements) ───
+  rates:
+    risk_free_fallback: {USD: 0.042, EUR: 0.033}
+    # Extra return investors demand for shares over government bonds. This is
+    # a judgement, not a fact: +1 point lowers most fair values by ~10-15%.
+    equity_risk_premium: {USD: 0.045, EUR: 0.050}
+    terminal_growth: {USD: 0.025, EUR: 0.020}   # growth after year 10
+    eurusd_fallback: 1.08
+
+  # ── valuation ──────────────────────────────────────────────────────────
+  valuation:
+    beta_min: 0.65
+    beta_max: 1.90
+    wacc_min: 0.060
+    wacc_max: 0.140
+    # Sales growth per year for the next five years. MEASURED on 8,000 past
+    # annual reports (2011-2025): only about a quarter of a company's past
+    # growth carried on, whether it had been fast or slow.
+    growth:
+      normal: {USD: 0.034, EUR: 0.028}   # where growth settles, before adding what carries on
+      carry: 0.27                        # share of past growth that lasts
+      forecast_weight: 0.35              # analysts' forecasts for the next two years
+      min: -0.03
+      max: 0.25
+    margin_of_safety: 0.20         # "buy below" = fair value minus this
+    # How much each method counts, by type of business. Methods that cannot be
+    # applied are skipped and the rest are re-scaled. Weights lean towards what
+    # went with better returns in both halves of 2011-2025: free cash flow for
+    # most companies, book value and returns on equity for banks. Being cheap
+    # against peers' EV/EBITDA, or on dividends alone, said nothing useful.
+    weights:
+      standard:  {dcf: 0.28, fcf: 0.28, pe: 0.16, ev_ebitda: 0.06, ev_sales: 0.08, ddm: 0.03, history: 0.11}
+      cyclical:  {dcf: 0.26, fcf: 0.34, pe: 0.10, ev_ebitda: 0.06, ev_sales: 0.08, ddm: 0.03, history: 0.13}
+      utility:   {dcf: 0.20, pe: 0.30, ev_ebitda: 0.18, ddm: 0.10, history: 0.22}
+      reit:      {p_ffo: 0.44, ddm: 0.32, history: 0.24}   # no DCF: depreciation hides a property trust's cash profit
+      bank:      {excess: 0.42, pb: 0.30, pe: 0.14, ddm: 0.03, history: 0.11}
+      insurer:   {excess: 0.38, pb: 0.10, pe: 0.35, ddm: 0.03, history: 0.14}
+      financial: {excess: 0.34, pb: 0.16, pe: 0.32, ddm: 0.03, history: 0.15}
+
+  # ── 12-month price forecast ────────────────────────────────────────────
+  forecast:
+    # Both numbers are MEASURED by scripts/validate_model.py (2011-2025), not
+    # chosen. Gaps to fair value closed at about 2% a year, plus or minus 2
+    # points: raising this makes forecasts look bolder, not better.
+    convergence: 0.020             # share of the gap to fair value closed per year
+    volatility_scale: 1.0          # at 1.0 the 10-90% range held 84% of outcomes (promised: 80%)
